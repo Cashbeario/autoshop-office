@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shop": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/mcp_server.py"]
+    }
+  }
+}

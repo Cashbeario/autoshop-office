@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*shop__(alert_send|job_invoice|job_payment|books_pay|shop_settings_set|part_import_csv|labor_import_csv)",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/confirm.py\"" }
+        ]
+      }
+    ]
+  }
+}

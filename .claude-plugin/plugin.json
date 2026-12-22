@@ -1,0 +1,6 @@
+{
+  "name": "autoshop-office",
+  "version": "1.0.0",
+  "description": "Runs the front and back office of an auto repair shop: phone and text answering, scheduling, customer alerts, parts, estimates, invoicing, bookkeeping and consumables.",
+  "keywords": ["automotive", "auto-repair", "scheduling", "bookkeeping", "inventory"]
+}

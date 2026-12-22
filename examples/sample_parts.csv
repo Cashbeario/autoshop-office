@@ -1,0 +1,3 @@
+sku,name,unit_cost,price,brand,fitment,supplier,reorder_point,reorder_qty,kind,unit
+SAMPLE-PAD-F,SAMPLE front brake pads,30.00,,Example,Sample Sedan,Example Supply,2,6,part,set
+SAMPLE-CLEAN,SAMPLE brake cleaner,3.50,,Example,,Example Supply,6,24,consumable,can

@@ -1,0 +1,7 @@
+{
+  "name": "autoshop-tools",
+  "owner": { "name": "AutoShop Office" },
+  "plugins": [
+    { "name": "autoshop-office", "source": "./", "description": "Office automation for auto repair shops." }
+  ]
+}

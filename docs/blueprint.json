@@ -1,0 +1,840 @@
+{
+  "name": "autoshop-office",
+  "version": "1.0.0",
+  "schema_version": 1,
+  "runtime": {
+    "language": "python",
+    "min_version": "3.10",
+    "third_party_dependencies": [],
+    "windows_extra": [
+      "tzdata"
+    ]
+  },
+  "components": [
+    {
+      "id": "mcp",
+      "entry": "server/mcp_server.py",
+      "transport": "stdio",
+      "lifetime": "claude session"
+    },
+    {
+      "id": "phone",
+      "entry": "scripts/autoshop serve-phone",
+      "transport": "http",
+      "bind": "127.0.0.1:8787",
+      "routes": [
+        "POST /voice",
+        "POST /voice/step",
+        "POST /sms"
+      ],
+      "auth": "X-Twilio-Signature"
+    },
+    {
+      "id": "cli",
+      "entry": "scripts/autoshop",
+      "commands": [
+        "init",
+        "serve-phone",
+        "run-jobs",
+        "briefing",
+        "backup",
+        "import-parts",
+        "import-labor"
+      ]
+    },
+    {
+      "id": "database",
+      "engine": "sqlite",
+      "mode": "WAL",
+      "file": "$AUTOSHOP_DATA_DIR/shop.db",
+      "tables": [
+        "customers",
+        "vehicles",
+        "appointments",
+        "parts",
+        "stock_moves",
+        "labor_guide",
+        "jobs",
+        "job_lines",
+        "journal",
+        "journal_lines",
+        "outbox",
+        "messages",
+        "call_sessions",
+        "audit"
+      ]
+    }
+  ],
+  "plugin": {
+    "skills": [
+      "bookkeeper",
+      "daily-ops",
+      "front-desk",
+      "parts-inventory",
+      "service-writer",
+      "setup"
+    ],
+    "agents": [
+      "customer-alerts"
+    ],
+    "hooks": {
+      "PreToolUse_ask": [
+        "alert_send",
+        "job_invoice",
+        "job_payment",
+        "books_pay",
+        "shop_settings_set",
+        "part_import_csv",
+        "labor_import_csv"
+      ]
+    }
+  },
+  "tools": {
+    "reports": [
+      {
+        "name": "shop_briefing",
+        "description": "Today's appointments, messages, open jobs, reorders and cash position.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "shop_settings_get",
+        "description": "Read shop settings.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "shop_settings_set",
+        "description": "Change shop settings (hours, rates, tax, bays, transports).",
+        "params": {
+          "changes": "object"
+        },
+        "required": [
+          "changes"
+        ],
+        "requires_confirmation": true
+      },
+      {
+        "name": "message_resolve",
+        "description": "Mark a phone/SMS message as handled.",
+        "params": {
+          "message_id": "integer"
+        },
+        "required": [
+          "message_id"
+        ],
+        "requires_confirmation": false
+      }
+    ],
+    "customers": [
+      {
+        "name": "customer_save",
+        "description": "Create or update a customer. Set consent only when the customer actually gave it.",
+        "params": {
+          "name": "string",
+          "phone": "string",
+          "email": "string",
+          "sms_consent": "boolean",
+          "email_consent": "boolean",
+          "notes": "string",
+          "customer_id": "integer"
+        },
+        "required": [
+          "name"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "customer_find",
+        "description": "Search by name, phone, email, plate or VIN.",
+        "params": {
+          "query": "string"
+        },
+        "required": [
+          "query"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "vehicle_add",
+        "description": "Add a vehicle to a customer.",
+        "params": {
+          "customer_id": "integer",
+          "year": "integer",
+          "make": "string",
+          "model": "string",
+          "engine": "string",
+          "vin": "string",
+          "plate": "string",
+          "mileage": "integer",
+          "next_service_on": "string"
+        },
+        "required": [
+          "customer_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "vehicle_update",
+        "description": "Update mileage, plate or next service date.",
+        "params": {
+          "vehicle_id": "integer",
+          "mileage": "integer",
+          "plate": "string",
+          "next_service_on": "string"
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "vin_decode",
+        "description": "Decode a VIN using NHTSA (free; needs internet).",
+        "params": {
+          "vin": "string"
+        },
+        "required": [
+          "vin"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "recall_lookup",
+        "description": "NHTSA recall campaigns for a model year (free; needs internet).",
+        "params": {
+          "year": "integer",
+          "make": "string",
+          "model": "string"
+        },
+        "required": [
+          "year",
+          "make",
+          "model"
+        ],
+        "requires_confirmation": false
+      }
+    ],
+    "scheduling": [
+      {
+        "name": "schedule_open_slots",
+        "description": "Open appointment start times for a day.",
+        "params": {
+          "day": "string",
+          "minutes": "integer"
+        },
+        "required": [
+          "day"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "schedule_book",
+        "description": "Book an appointment (checks hours, bays, technician).",
+        "params": {
+          "customer_id": "integer",
+          "start": "string",
+          "reason": "string",
+          "minutes": "integer",
+          "vehicle_id": "integer",
+          "technician": "string"
+        },
+        "required": [
+          "customer_id",
+          "start",
+          "reason"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "schedule_reschedule",
+        "description": "Move a booked appointment.",
+        "params": {
+          "appointment_id": "integer",
+          "start": "string"
+        },
+        "required": [
+          "appointment_id",
+          "start"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "schedule_status",
+        "description": "Set arrived, completed, cancelled or no_show.",
+        "params": {
+          "appointment_id": "integer",
+          "status": "string"
+        },
+        "required": [
+          "appointment_id",
+          "status"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "schedule_day",
+        "description": "Appointments for a day (default today).",
+        "params": {
+          "day": "string"
+        },
+        "required": [],
+        "requires_confirmation": false
+      }
+    ],
+    "parts_and_labor": [
+      {
+        "name": "part_search",
+        "description": "Search the shop's parts catalog and stock.",
+        "params": {
+          "query": "string",
+          "fitment": "string"
+        },
+        "required": [
+          "query"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "part_save",
+        "description": "Create or update a catalog part or consumable. Amounts are dollar strings.",
+        "params": {
+          "sku": "string",
+          "name": "string",
+          "unit_cost": "string",
+          "price": "string",
+          "brand": "string",
+          "fitment": "string",
+          "supplier": "string",
+          "reorder_point": "string",
+          "reorder_qty": "string",
+          "kind": "string",
+          "unit": "string"
+        },
+        "required": [
+          "sku",
+          "name"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "part_import_csv",
+        "description": "Import a supplier price file (CSV).",
+        "params": {
+          "path": "string"
+        },
+        "required": [
+          "path"
+        ],
+        "requires_confirmation": true
+      },
+      {
+        "name": "stock_receive",
+        "description": "Receive purchased stock and post it to the books.",
+        "params": {
+          "sku": "string",
+          "quantity": "string",
+          "unit_cost": "string",
+          "paid_from": "string",
+          "reference": "string"
+        },
+        "required": [
+          "sku",
+          "quantity",
+          "unit_cost"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "consumable_use",
+        "description": "Record consumables used in the shop.",
+        "params": {
+          "sku": "string",
+          "quantity": "string",
+          "note": "string"
+        },
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "reorder_report",
+        "description": "Items at or below their reorder point.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "labor_search",
+        "description": "Search the shop labor guide.",
+        "params": {
+          "query": "string"
+        },
+        "required": [
+          "query"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "labor_save",
+        "description": "Add or update a labor operation. source says where the hours came from.",
+        "params": {
+          "code": "string",
+          "description": "string",
+          "hours": "string",
+          "source": "string",
+          "applies_to": "string"
+        },
+        "required": [
+          "code",
+          "description",
+          "hours",
+          "source"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "labor_import_csv",
+        "description": "Import a labor guide CSV (code,description,hours,source,applies_to).",
+        "params": {
+          "path": "string"
+        },
+        "required": [
+          "path"
+        ],
+        "requires_confirmation": true
+      }
+    ],
+    "jobs": [
+      {
+        "name": "job_create",
+        "description": "Open a new estimate.",
+        "params": {
+          "customer_id": "integer",
+          "concern": "string",
+          "vehicle_id": "integer"
+        },
+        "required": [
+          "customer_id",
+          "concern"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_add_line",
+        "description": "Add labor, part or fee. Labor quantity is hours, or a multiplier with labor_code.",
+        "params": {
+          "job_id": "integer",
+          "kind": "string",
+          "quantity": "string",
+          "description": "string",
+          "sku": "string",
+          "labor_code": "string",
+          "unit_price": "string"
+        },
+        "required": [
+          "job_id",
+          "kind"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_remove_line",
+        "description": "Remove an estimate line.",
+        "params": {
+          "job_id": "integer",
+          "line_id": "integer"
+        },
+        "required": [
+          "job_id",
+          "line_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_get",
+        "description": "Job detail with totals in cents.",
+        "params": {
+          "job_id": "integer"
+        },
+        "required": [
+          "job_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_print",
+        "description": "Customer-ready estimate or invoice text.",
+        "params": {
+          "job_id": "integer"
+        },
+        "required": [
+          "job_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_status",
+        "description": "Move a job: sent, approved, declined, in_progress, ready. approved needs approved_by.",
+        "params": {
+          "job_id": "integer",
+          "status": "string",
+          "approved_by": "string"
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "job_invoice",
+        "description": "Invoice a ready job (consumes stock, posts to the books; irreversible).",
+        "params": {
+          "job_id": "integer"
+        },
+        "required": [
+          "job_id"
+        ],
+        "requires_confirmation": true
+      },
+      {
+        "name": "job_payment",
+        "description": "Record a payment already collected.",
+        "params": {
+          "job_id": "integer",
+          "amount": "string",
+          "method": "string"
+        },
+        "required": [
+          "job_id",
+          "amount",
+          "method"
+        ],
+        "requires_confirmation": true
+      },
+      {
+        "name": "job_board",
+        "description": "Open jobs and unpaid invoices.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      }
+    ],
+    "bookkeeping": [
+      {
+        "name": "books_expense",
+        "description": "Record an expense or equipment purchase.",
+        "params": {
+          "account": "string",
+          "amount": "string",
+          "memo": "string",
+          "on_credit": "boolean",
+          "posted_on": "string"
+        },
+        "required": [
+          "account",
+          "amount",
+          "memo"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "books_pay",
+        "description": "Pay accounts payable (2000), sales tax (2100) or a loan (2500).",
+        "params": {
+          "account": "string",
+          "amount": "string",
+          "memo": "string"
+        },
+        "required": [
+          "account",
+          "amount",
+          "memo"
+        ],
+        "requires_confirmation": true
+      },
+      {
+        "name": "books_owner",
+        "description": "Owner contribution (including opening cash) or draw.",
+        "params": {
+          "direction": "string",
+          "amount": "string",
+          "memo": "string"
+        },
+        "required": [
+          "direction",
+          "amount",
+          "memo"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "books_profit_loss",
+        "description": "Profit and loss for a date range.",
+        "params": {
+          "start": "string",
+          "end": "string"
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "books_balance_sheet",
+        "description": "Balance sheet as of a date.",
+        "params": {
+          "as_of": "string"
+        },
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "books_journal",
+        "description": "Journal lines for a date range, for the accountant.",
+        "params": {
+          "start": "string",
+          "end": "string"
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "books_accounts",
+        "description": "Chart of accounts.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      }
+    ],
+    "alerts": [
+      {
+        "name": "alert_queue",
+        "description": "Queue a text or email to a consenting customer (does not send).",
+        "params": {
+          "customer_id": "integer",
+          "body": "string",
+          "channel": "string",
+          "subject": "string"
+        },
+        "required": [
+          "customer_id",
+          "body"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "alert_generate",
+        "description": "Queue reminders, ready, service-due and balance notices.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "alert_pending",
+        "description": "Review queued messages.",
+        "params": {},
+        "required": [],
+        "requires_confirmation": false
+      },
+      {
+        "name": "alert_cancel",
+        "description": "Cancel a queued message.",
+        "params": {
+          "message_id": "integer"
+        },
+        "required": [
+          "message_id"
+        ],
+        "requires_confirmation": false
+      },
+      {
+        "name": "alert_send",
+        "description": "Send all queued messages now (contacts real customers).",
+        "params": {},
+        "required": [],
+        "requires_confirmation": true
+      }
+    ]
+  },
+  "settings_defaults": {
+    "shop_name": "My Auto Shop",
+    "shop_phone": "",
+    "timezone": "America/Chicago",
+    "bays": 3,
+    "slot_minutes": 30,
+    "hours": {
+      "0": [
+        "08:00",
+        "17:00"
+      ],
+      "1": [
+        "08:00",
+        "17:00"
+      ],
+      "2": [
+        "08:00",
+        "17:00"
+      ],
+      "3": [
+        "08:00",
+        "17:00"
+      ],
+      "4": [
+        "08:00",
+        "17:00"
+      ],
+      "5": null,
+      "6": null
+    },
+    "closed_dates": [],
+    "labor_rate": "125.00",
+    "parts_markup_percent": "40",
+    "tax_percent": "0",
+    "tax_labor": false,
+    "shop_supplies_percent": "0",
+    "shop_supplies_cap": "0",
+    "estimate_valid_days": 14,
+    "quiet_hours": {
+      "start": "20:00",
+      "end": "09:00"
+    },
+    "sms_transport": "dry-run",
+    "email_transport": "dry-run",
+    "sms_from": "",
+    "email_from": "",
+    "smtp_host": "",
+    "smtp_port": 587,
+    "smtp_user": "",
+    "transfer_number": "",
+    "public_url": ""
+  },
+  "environment": {
+    "AUTOSHOP_DATA_DIR": "optional",
+    "TWILIO_ACCOUNT_SID": "sms sending",
+    "TWILIO_AUTH_TOKEN": "sms sending and phone server",
+    "SMTP_PASSWORD": "email sending"
+  },
+  "chart_of_accounts": {
+    "1000": {
+      "name": "Cash and bank",
+      "type": "asset"
+    },
+    "1100": {
+      "name": "Accounts receivable",
+      "type": "asset"
+    },
+    "1200": {
+      "name": "Parts inventory",
+      "type": "asset"
+    },
+    "1210": {
+      "name": "Consumables inventory",
+      "type": "asset"
+    },
+    "1500": {
+      "name": "Equipment",
+      "type": "asset"
+    },
+    "2000": {
+      "name": "Accounts payable",
+      "type": "liability"
+    },
+    "2100": {
+      "name": "Sales tax payable",
+      "type": "liability"
+    },
+    "2500": {
+      "name": "Loans payable",
+      "type": "liability"
+    },
+    "3000": {
+      "name": "Owner equity",
+      "type": "equity"
+    },
+    "3100": {
+      "name": "Owner draws",
+      "type": "equity"
+    },
+    "4000": {
+      "name": "Labor revenue",
+      "type": "revenue"
+    },
+    "4100": {
+      "name": "Parts revenue",
+      "type": "revenue"
+    },
+    "4200": {
+      "name": "Shop supplies and fee revenue",
+      "type": "revenue"
+    },
+    "5000": {
+      "name": "Cost of parts sold",
+      "type": "expense"
+    },
+    "5100": {
+      "name": "Shop supplies used",
+      "type": "expense"
+    },
+    "6000": {
+      "name": "Payroll",
+      "type": "expense"
+    },
+    "6100": {
+      "name": "Rent",
+      "type": "expense"
+    },
+    "6200": {
+      "name": "Utilities",
+      "type": "expense"
+    },
+    "6300": {
+      "name": "Tools and equipment expense",
+      "type": "expense"
+    },
+    "6400": {
+      "name": "Insurance",
+      "type": "expense"
+    },
+    "6500": {
+      "name": "Marketing",
+      "type": "expense"
+    },
+    "6600": {
+      "name": "Software, phone and fees",
+      "type": "expense"
+    },
+    "6900": {
+      "name": "Other expense",
+      "type": "expense"
+    }
+  },
+  "external_services": [
+    {
+      "name": "NHTSA vPIC and recalls",
+      "cost": "free",
+      "required": false
+    },
+    {
+      "name": "Twilio-compatible carrier",
+      "cost": "paid",
+      "required": false,
+      "live_tested": false
+    },
+    {
+      "name": "SMTP server",
+      "cost": "depends on provider",
+      "required": false,
+      "live_tested": false
+    }
+  ]
+}
